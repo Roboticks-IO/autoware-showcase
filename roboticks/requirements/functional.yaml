@@ -1,0 +1,48 @@
+schema_version: 1
+# Functional + performance requirements for the Autoware showcase.
+requirements:
+  - external_id: REQ-AW-F-001
+    title: Stack starts in under 30 s
+    text: >
+      The autoware_launch package SHALL bring up the full Tier-IV
+      stack (perception + planning + control + vehicle interface) in
+      under 30 s on a warm-boot host with cached binaries.
+    type: performance
+    tags: [boot, performance]
+
+  - external_id: REQ-AW-F-002
+    title: Lidar→planner latency budget
+    text: >
+      End-to-end latency from a lidar `PointCloud2` message arriving at
+      `/sensing/lidar/concatenated/pointcloud` to the matching
+      `Trajectory` message on `/planning/scenario_planning/trajectory`
+      SHALL be at most 250 ms at p95.
+    type: performance
+    tags: [latency, perception, planning]
+
+  - external_id: REQ-AW-F-003
+    title: Map-server round-trip
+    text: >
+      A request for a lanelet at `/map/lanelet2_map` SHALL be answered
+      within 50 ms p99 once the map has been pre-loaded.
+    type: performance
+    tags: [map, latency]
+
+  - external_id: REQ-AW-F-004
+    title: Localization availability
+    text: >
+      The localization stack SHALL publish a `PoseStamped` on
+      `/localization/pose_estimator/pose` at 50 Hz with a maximum
+      consecutive gap of 60 ms (3 frames) under nominal sensor
+      conditions.
+    type: functional
+    tags: [localization, availability]
+
+  - external_id: REQ-AW-F-005
+    title: Mission planner re-route on blockage
+    text: >
+      If a goal route becomes blocked (lane closure, construction zone
+      detected by perception), the mission planner SHALL emit a new
+      route on `/planning/mission_planning/route` within 2 s.
+    type: functional
+    tags: [planning, replanning]

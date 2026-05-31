@@ -1,0 +1,75 @@
+schema_version: 1
+# Safety requirements for the Autoware Universe showcase.
+#
+# These trace to ISO 26262 functional-safety clauses and ISO/PAS 21448 (SOTIF)
+# clauses applicable to an automated-driving stack. The crosswalk is in
+# roboticks/STANDARDS_CROSSWALK.md.
+#
+# Uploaded via the Roboticks GitHub App (which calls `rbtk requirements upload`
+# under the hood once the app is installed).
+requirements:
+  - external_id: REQ-AW-S-001
+    title: Emergency stop on perception loss
+    text: >
+      If the perception pipeline (lidar+camera fusion) stops publishing
+      `/perception/object_recognition/objects` for longer than 300 ms while
+      the vehicle is moving (linear velocity > 0.1 m/s), the safety
+      monitor SHALL command an emergency stop on
+      `/control/command/control_cmd` within 100 ms of the timeout
+      expiring.
+    type: safety
+    asil_pl: ASIL-D
+    tags: [perception, fallback, estop]
+    attributes:
+      iso26262_part: "9-Clause 5"
+      sotif_clause: "ISO/PAS 21448 §6.4"
+
+  - external_id: REQ-AW-S-002
+    title: Lateral acceleration bound under MRM
+    text: >
+      During a minimum-risk maneuver (MRM) the planner SHALL constrain
+      commanded lateral acceleration to ±2.5 m/s² and lateral jerk to
+      ±5 m/s³ so that passengers don't lose footing.
+    type: safety
+    asil_pl: ASIL-C
+    tags: [planning, mrm, comfort]
+    attributes:
+      iso26262_part: "8-Clause 9"
+
+  - external_id: REQ-AW-S-003
+    title: Stop on operator-handover timeout
+    text: >
+      If the system requests a manual takeover (handover) and the
+      operator does not engage within 10 seconds, the vehicle SHALL
+      decelerate to a stop within the road's stopping-distance envelope.
+    type: safety
+    asil_pl: ASIL-D
+    tags: [handover, fallback]
+    attributes:
+      iso26262_part: "3-Clause 7"
+      sotif_clause: "ISO/PAS 21448 §6.5"
+
+  - external_id: REQ-AW-S-004
+    title: Drive-by-wire heartbeat
+    text: >
+      The vehicle interface SHALL publish a heartbeat on
+      `/vehicle/status/control_mode` at 50 Hz ±5 Hz. Loss of the
+      heartbeat for more than 200 ms SHALL trigger fail-safe braking
+      via the redundant brake path.
+    type: safety
+    asil_pl: ASIL-D
+    tags: [vehicle-interface, heartbeat]
+    attributes:
+      iso26262_part: "9-Clause 5"
+
+  - external_id: REQ-AW-S-005
+    title: Object classification confidence floor
+    text: >
+      The object recognition pipeline SHALL discard detections with
+      classifier confidence < 0.35 before they reach the planner — to
+      bound false-positive responses (phantom braking).
+    type: safety
+    asil_pl: ASIL-C
+    tags: [perception, sotif, false-positive]
+    attributes:
+      sotif_clause: "ISO/PAS 21448 §7.2"
