@@ -1,0 +1,88 @@
+name: roboticks-vv
+
+# Run the Roboticks V&V tests and ingest their JUnit-with-confirms output
+# into the Roboticks platform on every push to main and on every PR.
+#
+# The Roboticks GitHub App (installed on this repo) also subscribes to
+# the same `check_run` events for the cloud-runner pathway. This
+# workflow is the "BYO CI" pathway — free on every Roboticks plan.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # GitHub OIDC → rbtk token (alternative to ROBOTICKS_API_KEY)
+
+env:
+  ROBOTICKS_API_URL: https://api.roboticks.io
+  ROBOTICKS_ORG: roboticks
+  ROBOTICKS_PROJECT: autoware-showcase
+
+jobs:
+  roboticks-vv:
+    name: V&V tests + ingest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install roboticks SDK + rbtk CLI
+        env:
+          # Private repos until SDK v0.2 ships to PyPI.
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          set -euo pipefail
+          pip install --upgrade pip pytest pyyaml
+          pip install "git+https://x-access-token:${GH_PAT}@github.com/Roboticks-IO/roboticks-sdk.git@main"
+          pip install "git+https://x-access-token:${GH_PAT}@github.com/Roboticks-IO/roboticks-cli.git@main"
+          rbtk --version
+
+      - name: Upload requirements (idempotent)
+        env:
+          ROBOTICKS_API_KEY: ${{ secrets.ROBOTICKS_API_KEY }}
+        run: |
+          set -e
+          shopt -s nullglob
+          for f in roboticks/requirements/*.yaml roboticks/requirements/*.yml \
+                   roboticks/requirements/*.reqif roboticks/requirements/*.pdf; do
+            echo "→ $f"
+            rbtk requirements upload "$f" || echo "::warning::upload of $f failed"
+          done
+
+      - name: Run V&V tests → JUnit-with-confirms
+        run: |
+          set +e   # ingest failing tests too — we want them in the matrix
+          pytest roboticks/tests/unit \
+            --import-mode=importlib \
+            --junitxml=results.xml \
+            -v --tb=short || true
+          ls -la results.xml || true
+
+      - name: Ingest results into platform
+        if: hashFiles('results.xml') != ''
+        env:
+          ROBOTICKS_API_KEY: ${{ secrets.ROBOTICKS_API_KEY }}
+        run: |
+          set -e
+          RUN_NAME="ci-${{ github.run_number }}-${{ github.event.pull_request.number || github.ref_name }}"
+          rbtk ingest upload results.xml \
+            --run-name "$RUN_NAME" \
+            --branch "${{ github.head_ref || github.ref_name }}" \
+            --commit "$GITHUB_SHA" \
+            --ci-provider github-actions \
+            --ci-run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+      - name: Upload JUnit artifact
+        if: always() && hashFiles('results.xml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit
+          path: results.xml
+          retention-days: 30
